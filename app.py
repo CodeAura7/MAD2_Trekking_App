@@ -5,6 +5,7 @@ from extensions import db, jwt
 from models import User
 from auth import auth_bp
 from routes_admin import admin_bp
+from routes_staff import staff_bp
 
 
 def seed_admin(app):
@@ -47,6 +48,7 @@ def create_app(start_seed=True):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(staff_bp)
 
     @app.route("/")
     def index():

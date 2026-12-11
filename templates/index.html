@@ -444,8 +444,142 @@
       </div>
     </div>
 
+    <!-- TREK STAFF VIEW -->
+    <div v-else-if="user.role === 'staff'">
+      <ul class="nav nav-pills mb-4 gap-1">
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: staffTab === 'dashboard' }" @click="staffTab = 'dashboard'">Assigned Treks</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: staffTab === 'profile' }" @click="staffTab = 'profile'">My Profile</button>
+        </li>
+      </ul>
+
+      <div v-if="staffTab === 'dashboard'">
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <div class="card text-center shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Assigned Treks</div>
+                <div class="fs-3 fw-bold text-success">{{ staffStats.assigned_treks_count }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card text-center shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Total Registered Participants</div>
+                <div class="fs-3 fw-bold text-primary">{{ staffStats.total_registered_users }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white fw-semibold">Manage Assigned Treks</div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Trek</th>
+                  <th>Location</th>
+                  <th>Dates</th>
+                  <th>Registered Users</th>
+                  <th style="width: 120px;">Available Slots</th>
+                  <th style="width: 150px;">Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="t in staffTreks" :key="t.id">
+                  <td class="fw-semibold">{{ t.name }}</td>
+                  <td>{{ t.location }}</td>
+                  <td class="small">{{ t.start_date }} to {{ t.end_date }}</td>
+                  <td><span class="badge bg-info text-dark">{{ t.registered_users_count }}</span></td>
+                  <td>
+                    <input v-model.number="t.edit_slots" type="number" min="0" class="form-control form-control-sm">
+                  </td>
+                  <td>
+                    <select v-model="t.edit_status" class="form-select form-select-sm">
+                      <option value="Open">Open</option>
+                      <option value="Closed">Closed</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                  </td>
+                  <td>
+                    <button class="btn btn-sm btn-success me-1" @click="updateStaffTrek(t)">Save</button>
+                    <button class="btn btn-sm btn-outline-primary" @click="viewParticipants(t.id)">Participants</button>
+                  </td>
+                </tr>
+                <tr v-if="!staffTreks.length">
+                  <td colspan="7" class="text-center text-muted py-3">No treks assigned to you yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Participants Panel -->
+        <div v-if="selectedTrekParticipants" class="card shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Registered Participants: {{ selectedTrekParticipants.trek.name }}</span>
+            <button class="btn btn-sm btn-outline-secondary" @click="selectedTrekParticipants = null">Close</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>User ID</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Contact</th>
+                  <th>Booked On</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="p in selectedTrekParticipants.participants" :key="p.booking_id">
+                  <td>{{ p.user_id }}</td>
+                  <td>{{ p.name }}</td>
+                  <td>{{ p.email }}</td>
+                  <td>{{ p.contact_details || '-' }}</td>
+                  <td class="small">{{ formatDate(p.booking_date) }}</td>
+                  <td><span :class="['badge', statusBadge(p.status)]">{{ p.status }}</span></td>
+                </tr>
+                <tr v-if="!selectedTrekParticipants.participants.length">
+                  <td colspan="6" class="text-center text-muted py-3">No participants registered yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Staff Profile -->
+      <div v-if="staffTab === 'profile'" class="card shadow-sm" style="max-width: 520px;">
+        <div class="card-header bg-white fw-semibold">Update Profile</div>
+        <div class="card-body">
+          <form @submit.prevent="updateProfile">
+            <div class="mb-3">
+              <label class="form-label">Name</label>
+              <input v-model.trim="profileForm.name" type="text" class="form-control" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Contact Details</label>
+              <input v-model.trim="profileForm.contact_details" type="text" class="form-control">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">New Password (leave blank to keep current)</label>
+              <input v-model="profileForm.password" type="password" class="form-control" minlength="6">
+            </div>
+            <button type="submit" class="btn btn-success">Save Profile</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
     <div v-else class="alert alert-info">
-      Logged in as <strong>{{ user.name }}</strong> ({{ user.role }}). Staff & User views coming next!
+      Logged in as <strong>{{ user.name }}</strong> ({{ user.role }}). User trekker dashboard coming next!
     </div>
   </div>
 </div>

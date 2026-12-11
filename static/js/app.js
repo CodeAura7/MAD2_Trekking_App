@@ -11,6 +11,7 @@ createApp({
       authTab: "login",
       loginForm: { email: "", password: "" },
       registerForm: { name: "", email: "", contact_details: "", password: "" },
+      profileForm: { name: "", contact_details: "", password: "" },
 
       // Admin state
       adminTab: "dashboard",
@@ -37,6 +38,12 @@ createApp({
         instructions: "",
       },
       staffForm: { name: "", email: "", contact_details: "", password: "" },
+
+      // Staff state
+      staffTab: "dashboard",
+      staffStats: { assigned_treks_count: 0, total_registered_users: 0 },
+      staffTreks: [],
+      selectedTrekParticipants: null,
     };
   },
 
@@ -131,12 +138,36 @@ createApp({
       this.user = null;
       localStorage.removeItem("tma_token");
       localStorage.removeItem("tma_user");
+      this.selectedTrekParticipants = null;
     },
 
     async initAfterLogin() {
+      this.profileForm = {
+        name: this.user.name,
+        contact_details: this.user.contact_details || "",
+        password: "",
+      };
       if (this.user.role === "admin") {
         this.adminTab = "dashboard";
         await Promise.all([this.loadAdminDashboard(), this.loadAdminStaff()]);
+      } else if (this.user.role === "staff") {
+        this.staffTab = "dashboard";
+        await this.loadStaffDashboard();
+      }
+    },
+
+    async updateProfile() {
+      try {
+        const data = await this.apiFetch("/api/profile", {
+          method: "PUT",
+          body: JSON.stringify(this.profileForm),
+        });
+        this.user = data.user;
+        localStorage.setItem("tma_user", JSON.stringify(this.user));
+        this.profileForm.password = "";
+        this.showAlert("Profile updated successfully.", "success");
+      } catch (err) {
+        this.showAlert(err.message, "danger");
       }
     },
 
@@ -287,6 +318,46 @@ createApp({
         const q = encodeURIComponent(this.adminBookingSearch || "");
         const data = await this.apiFetch(`/api/admin/bookings?q=${q}`);
         this.adminBookings = data.bookings;
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    // --- STAFF METHODS ---
+    async loadStaffDashboard() {
+      try {
+        const data = await this.apiFetch("/api/staff/dashboard");
+        this.staffStats = data.stats;
+        this.staffTreks = data.treks.map((t) => ({
+          ...t,
+          edit_slots: t.available_slots,
+          edit_status: t.status === "Pending" || t.status === "Approved" ? "Open" : t.status,
+        }));
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async updateStaffTrek(trek) {
+      try {
+        await this.apiFetch(`/api/staff/treks/${trek.id}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            available_slots: trek.edit_slots,
+            status: trek.edit_status,
+          }),
+        });
+        this.showAlert(`Trek "${trek.name}" updated.`, "success");
+        await this.loadStaffDashboard();
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async viewParticipants(trekId) {
+      try {
+        const data = await this.apiFetch(`/api/staff/treks/${trekId}/participants`);
+        this.selectedTrekParticipants = data;
       } catch (err) {
         this.showAlert(err.message, "danger");
       }
