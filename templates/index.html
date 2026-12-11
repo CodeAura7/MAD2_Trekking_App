@@ -93,8 +93,359 @@
       </div>
     </div>
 
+    <!-- ADMIN VIEW -->
+    <div v-else-if="user.role === 'admin'">
+      <ul class="nav nav-pills mb-4 flex-wrap gap-1">
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'dashboard' }" @click="switchAdminTab('dashboard')">Dashboard</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'treks' }" @click="switchAdminTab('treks')">Treks</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'staff' }" @click="switchAdminTab('staff')">Trek Staff</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'users' }" @click="switchAdminTab('users')">Users</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'bookings' }" @click="switchAdminTab('bookings')">Bookings</button>
+        </li>
+      </ul>
+
+      <!-- Admin Dashboard -->
+      <div v-show="adminTab === 'dashboard'">
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-3">
+            <div class="card text-center shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Total Treks</div>
+                <div class="fs-3 fw-bold text-success">{{ adminStats.total_treks }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card text-center shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Total Users</div>
+                <div class="fs-3 fw-bold text-primary">{{ adminStats.total_users }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card text-center shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Total Staff</div>
+                <div class="fs-3 fw-bold text-info">{{ adminStats.total_staff }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card text-center shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Total Bookings</div>
+                <div class="fs-3 fw-bold text-warning">{{ adminStats.total_bookings }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Treks Management -->
+      <div v-if="adminTab === 'treks'">
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white fw-semibold">
+            {{ trekForm.id ? 'Edit Trek #' + trekForm.id : 'Create New Trek Route' }}
+          </div>
+          <div class="card-body">
+            <form @submit.prevent="saveTrek" class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label">Trek Name</label>
+                <input v-model.trim="trekForm.name" type="text" class="form-control" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Location</label>
+                <input v-model.trim="trekForm.location" type="text" class="form-control" required>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Difficulty</label>
+                <select v-model="trekForm.difficulty" class="form-select" required>
+                  <option value="Easy">Easy</option>
+                  <option value="Moderate">Moderate</option>
+                  <option value="Hard">Hard</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Duration (Days)</label>
+                <input v-model.number="trekForm.duration" type="number" min="1" class="form-control" required>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Available Slots</label>
+                <input v-model.number="trekForm.available_slots" type="number" min="0" class="form-control" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Start Date</label>
+                <input v-model="trekForm.start_date" type="date" class="form-control" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">End Date</label>
+                <input v-model="trekForm.end_date" type="date" class="form-control" required>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Status</label>
+                <select v-model="trekForm.status" class="form-select" required>
+                  <option value="Pending">Pending</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Open">Open</option>
+                  <option value="Closed">Closed</option>
+                  <option value="Completed">Completed</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Assign Staff</label>
+                <select v-model="trekForm.assigned_staff_id" class="form-select">
+                  <option value="">-- Unassigned --</option>
+                  <option v-for="s in adminStaff" :key="s.id" :value="s.id">{{ s.name }}</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Instructions</label>
+                <input v-model.trim="trekForm.instructions" type="text" class="form-control" placeholder="Reporting point, gear checklist, etc.">
+              </div>
+              <div class="col-12 d-flex gap-2">
+                <button type="submit" class="btn btn-success">{{ trekForm.id ? 'Update Trek' : 'Create Trek' }}</button>
+                <button v-if="trekForm.id" type="button" class="btn btn-secondary" @click="resetTrekForm">Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">All Treks</span>
+            <div class="input-group input-group-sm" style="max-width: 280px;">
+              <input v-model.trim="adminTrekSearch" @keyup.enter="loadAdminTreks" type="text" class="form-control" placeholder="Search treks...">
+              <button class="btn btn-outline-success" @click="loadAdminTreks">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Location</th>
+                  <th>Difficulty</th>
+                  <th>Days</th>
+                  <th>Dates</th>
+                  <th>Slots</th>
+                  <th>Staff</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="t in adminTreks" :key="t.id">
+                  <td>{{ t.id }}</td>
+                  <td class="fw-semibold">{{ t.name }}</td>
+                  <td>{{ t.location }}</td>
+                  <td>{{ t.difficulty }}</td>
+                  <td>{{ t.duration }}</td>
+                  <td class="small">{{ t.start_date }} to {{ t.end_date }}</td>
+                  <td>{{ t.available_slots }}</td>
+                  <td>{{ t.assigned_staff_name || 'Unassigned' }}</td>
+                  <td><span :class="['badge', statusBadge(t.status)]">{{ t.status }}</span></td>
+                  <td>
+                    <button class="btn btn-sm btn-outline-primary me-1" @click="editTrek(t)">Edit</button>
+                    <button class="btn btn-sm btn-outline-danger" @click="deleteTrek(t.id)">Delete</button>
+                  </td>
+                </tr>
+                <tr v-if="!adminTreks.length">
+                  <td colspan="10" class="text-center text-muted py-3">No treks found.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Staff Management -->
+      <div v-if="adminTab === 'staff'">
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white fw-semibold">Add New Trek Staff</div>
+          <div class="card-body">
+            <form @submit.prevent="createStaff" class="row g-3">
+              <div class="col-md-3">
+                <label class="form-label">Name</label>
+                <input v-model.trim="staffForm.name" type="text" class="form-control" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Email</label>
+                <input v-model.trim="staffForm.email" type="email" class="form-control" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Contact Details</label>
+                <input v-model.trim="staffForm.contact_details" type="text" class="form-control" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Password</label>
+                <input v-model="staffForm.password" type="password" class="form-control" minlength="6" required>
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-success">Add Trek Staff</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">Trek Staff Members</span>
+            <div class="input-group input-group-sm" style="max-width: 280px;">
+              <input v-model.trim="adminStaffSearch" @keyup.enter="loadAdminStaff" type="text" class="form-control" placeholder="Search staff...">
+              <button class="btn btn-outline-success" @click="loadAdminStaff">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Staff ID</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Contact</th>
+                  <th>Assigned Treks</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="s in adminStaff" :key="s.id">
+                  <td>{{ s.id }}</td>
+                  <td class="fw-semibold">{{ s.name }}</td>
+                  <td>{{ s.email }}</td>
+                  <td>{{ s.contact_details }}</td>
+                  <td class="small">
+                    <span v-if="!s.assigned_treks || !s.assigned_treks.length" class="text-muted">None</span>
+                    <span v-for="(tr, idx) in s.assigned_treks" :key="tr.id">
+                      {{ tr.name }}<span v-if="idx < s.assigned_treks.length - 1">, </span>
+                    </span>
+                  </td>
+                  <td>
+                    <span v-if="s.is_blacklisted" class="badge bg-dark">Blacklisted</span>
+                    <span v-else-if="!s.is_active" class="badge bg-secondary">Deactivated</span>
+                    <span v-else class="badge bg-success">Active</span>
+                  </td>
+                  <td>
+                    <button v-if="s.is_active && !s.is_blacklisted" class="btn btn-sm btn-outline-warning me-1" @click="toggleUserStatus(s, { is_active: false })">Deactivate</button>
+                    <button v-else class="btn btn-sm btn-outline-success me-1" @click="toggleUserStatus(s, { is_active: true, is_blacklisted: false })">Activate</button>
+                    <button v-if="!s.is_blacklisted" class="btn btn-sm btn-outline-dark" @click="toggleUserStatus(s, { is_blacklisted: true })">Blacklist</button>
+                  </td>
+                </tr>
+                <tr v-if="!adminStaff.length">
+                  <td colspan="7" class="text-center text-muted py-3">No staff found.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Users Management -->
+      <div v-if="adminTab === 'users'">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">Registered Users (Trekkers)</span>
+            <div class="input-group input-group-sm" style="max-width: 280px;">
+              <input v-model.trim="adminUserSearch" @keyup.enter="loadAdminUsers" type="text" class="form-control" placeholder="Search users...">
+              <button class="btn btn-outline-success" @click="loadAdminUsers">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>User ID</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Contact</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="u in adminUsers" :key="u.id">
+                  <td>{{ u.id }}</td>
+                  <td class="fw-semibold">{{ u.name }}</td>
+                  <td>{{ u.email }}</td>
+                  <td class="text-uppercase small">{{ u.role }}</td>
+                  <td>{{ u.contact_details || '-' }}</td>
+                  <td>
+                    <span v-if="u.is_blacklisted" class="badge bg-dark">Blacklisted</span>
+                    <span v-else-if="!u.is_active" class="badge bg-secondary">Deactivated</span>
+                    <span v-else class="badge bg-success">Active</span>
+                  </td>
+                  <td>
+                    <button v-if="u.is_active && !u.is_blacklisted" class="btn btn-sm btn-outline-warning me-1" @click="toggleUserStatus(u, { is_active: false })">Deactivate</button>
+                    <button v-else class="btn btn-sm btn-outline-success me-1" @click="toggleUserStatus(u, { is_active: true, is_blacklisted: false })">Activate</button>
+                    <button v-if="!u.is_blacklisted" class="btn btn-sm btn-outline-dark" @click="toggleUserStatus(u, { is_blacklisted: true })">Blacklist</button>
+                  </td>
+                </tr>
+                <tr v-if="!adminUsers.length">
+                  <td colspan="7" class="text-center text-muted py-3">No users found.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin All Bookings -->
+      <div v-if="adminTab === 'bookings'">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">All Bookings & Historical Data</span>
+            <div class="input-group input-group-sm" style="max-width: 280px;">
+              <input v-model.trim="adminBookingSearch" @keyup.enter="loadAdminBookings" type="text" class="form-control" placeholder="Search bookings...">
+              <button class="btn btn-outline-success" @click="loadAdminBookings">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Booking ID</th>
+                  <th>User</th>
+                  <th>Trek</th>
+                  <th>Location</th>
+                  <th>Trek Dates</th>
+                  <th>Booking Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="b in adminBookings" :key="b.id">
+                  <td>{{ b.id }}</td>
+                  <td>{{ b.user_name }} <span class="text-muted small">({{ b.user_email }})</span></td>
+                  <td class="fw-semibold">{{ b.trek_name }}</td>
+                  <td>{{ b.trek_location }}</td>
+                  <td class="small">{{ b.start_date }} to {{ b.end_date }}</td>
+                  <td class="small">{{ formatDate(b.booking_date) }}</td>
+                  <td><span :class="['badge', statusBadge(b.status)]">{{ b.status }}</span></td>
+                </tr>
+                <tr v-if="!adminBookings.length">
+                  <td colspan="7" class="text-center text-muted py-3">No bookings found.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div v-else class="alert alert-info">
-      Logged in as <strong>{{ user.name }}</strong> ({{ user.role }}). Dashboards coming next!
+      Logged in as <strong>{{ user.name }}</strong> ({{ user.role }}). Staff & User views coming next!
     </div>
   </div>
 </div>

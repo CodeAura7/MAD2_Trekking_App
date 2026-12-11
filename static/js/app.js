@@ -11,12 +11,62 @@ createApp({
       authTab: "login",
       loginForm: { email: "", password: "" },
       registerForm: { name: "", email: "", contact_details: "", password: "" },
+
+      // Admin state
+      adminTab: "dashboard",
+      adminStats: { total_treks: 0, total_users: 0, total_staff: 0, total_bookings: 0 },
+      adminTreks: [],
+      adminStaff: [],
+      adminUsers: [],
+      adminBookings: [],
+      adminTrekSearch: "",
+      adminStaffSearch: "",
+      adminUserSearch: "",
+      adminBookingSearch: "",
+      trekForm: {
+        id: null,
+        name: "",
+        location: "",
+        difficulty: "Moderate",
+        duration: 3,
+        available_slots: 20,
+        assigned_staff_id: "",
+        status: "Open",
+        start_date: "",
+        end_date: "",
+        instructions: "",
+      },
+      staffForm: { name: "", email: "", contact_details: "", password: "" },
     };
+  },
+
+  mounted() {
+    if (this.token && this.user) {
+      this.initAfterLogin();
+    }
   },
 
   methods: {
     showAlert(message, type = "success") {
       this.alert = { message, type };
+    },
+
+    statusBadge(status) {
+      const map = {
+        Open: "bg-success",
+        Approved: "bg-info text-dark",
+        Pending: "bg-warning text-dark",
+        Closed: "bg-secondary",
+        Completed: "bg-primary",
+        Booked: "bg-success",
+        Cancelled: "bg-danger",
+      };
+      return map[status] || "bg-secondary";
+    },
+
+    formatDate(isoStr) {
+      if (!isoStr) return "-";
+      return isoStr.slice(0, 10);
     },
 
     async apiFetch(url, options = {}) {
@@ -51,6 +101,7 @@ createApp({
         localStorage.setItem("tma_user", JSON.stringify(this.user));
         this.loginForm = { email: "", password: "" };
         this.alert.message = "";
+        await this.initAfterLogin();
       } catch (err) {
         this.showAlert(err.message, "danger");
       } finally {
@@ -80,6 +131,165 @@ createApp({
       this.user = null;
       localStorage.removeItem("tma_token");
       localStorage.removeItem("tma_user");
+    },
+
+    async initAfterLogin() {
+      if (this.user.role === "admin") {
+        this.adminTab = "dashboard";
+        await Promise.all([this.loadAdminDashboard(), this.loadAdminStaff()]);
+      }
+    },
+
+    // --- ADMIN METHODS ---
+    async switchAdminTab(tab) {
+      this.adminTab = tab;
+      if (tab === "dashboard") await this.loadAdminDashboard();
+      if (tab === "treks") await Promise.all([this.loadAdminTreks(), this.loadAdminStaff()]);
+      if (tab === "staff") await this.loadAdminStaff();
+      if (tab === "users") await this.loadAdminUsers();
+      if (tab === "bookings") await this.loadAdminBookings();
+    },
+
+    async loadAdminDashboard() {
+      try {
+        const data = await this.apiFetch("/api/admin/dashboard");
+        this.adminStats = data.stats;
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async loadAdminTreks() {
+      try {
+        const q = encodeURIComponent(this.adminTrekSearch || "");
+        const data = await this.apiFetch(`/api/admin/treks?q=${q}`);
+        this.adminTreks = data.treks;
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    resetTrekForm() {
+      this.trekForm = {
+        id: null,
+        name: "",
+        location: "",
+        difficulty: "Moderate",
+        duration: 3,
+        available_slots: 20,
+        assigned_staff_id: "",
+        status: "Open",
+        start_date: "",
+        end_date: "",
+        instructions: "",
+      };
+    },
+
+    editTrek(t) {
+      this.trekForm = {
+        id: t.id,
+        name: t.name,
+        location: t.location,
+        difficulty: t.difficulty,
+        duration: t.duration,
+        available_slots: t.available_slots,
+        assigned_staff_id: t.assigned_staff_id || "",
+        status: t.status,
+        start_date: t.start_date,
+        end_date: t.end_date,
+        instructions: t.instructions || "",
+      };
+    },
+
+    async saveTrek() {
+      try {
+        if (this.trekForm.id) {
+          await this.apiFetch(`/api/admin/treks/${this.trekForm.id}`, {
+            method: "PUT",
+            body: JSON.stringify(this.trekForm),
+          });
+          this.showAlert("Trek updated successfully.", "success");
+        } else {
+          await this.apiFetch("/api/admin/treks", {
+            method: "POST",
+            body: JSON.stringify(this.trekForm),
+          });
+          this.showAlert("Trek created successfully.", "success");
+        }
+        this.resetTrekForm();
+        await this.loadAdminTreks();
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async deleteTrek(trekId) {
+      if (!confirm("Delete this trek?")) return;
+      try {
+        await this.apiFetch(`/api/admin/treks/${trekId}`, { method: "DELETE" });
+        this.showAlert("Trek removed.", "success");
+        await this.loadAdminTreks();
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async loadAdminStaff() {
+      try {
+        const q = encodeURIComponent(this.adminStaffSearch || "");
+        const data = await this.apiFetch(`/api/admin/staff?q=${q}`);
+        this.adminStaff = data.staff;
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async createStaff() {
+      try {
+        await this.apiFetch("/api/admin/staff", {
+          method: "POST",
+          body: JSON.stringify(this.staffForm),
+        });
+        this.staffForm = { name: "", email: "", contact_details: "", password: "" };
+        this.showAlert("Trek staff created successfully.", "success");
+        await this.loadAdminStaff();
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async loadAdminUsers() {
+      try {
+        const q = encodeURIComponent(this.adminUserSearch || "");
+        const data = await this.apiFetch(`/api/admin/users?role=user&q=${q}`);
+        this.adminUsers = data.users;
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async toggleUserStatus(targetUser, updates) {
+      try {
+        await this.apiFetch(`/api/admin/users/${targetUser.id}/status`, {
+          method: "PATCH",
+          body: JSON.stringify(updates),
+        });
+        this.showAlert(`Updated status for ${targetUser.name}.`, "success");
+        if (this.adminTab === "staff") await this.loadAdminStaff();
+        if (this.adminTab === "users") await this.loadAdminUsers();
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async loadAdminBookings() {
+      try {
+        const q = encodeURIComponent(this.adminBookingSearch || "");
+        const data = await this.apiFetch(`/api/admin/bookings?q=${q}`);
+        this.adminBookings = data.bookings;
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
     },
   },
 }).mount("#app");

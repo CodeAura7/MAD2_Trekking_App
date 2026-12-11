@@ -4,6 +4,7 @@ from config import Config
 from extensions import db, jwt
 from models import User
 from auth import auth_bp
+from routes_admin import admin_bp
 
 
 def seed_admin(app):
@@ -45,6 +46,7 @@ def create_app(start_seed=True):
         return jsonify({"error": "Session expired. Please log in again."}), 401
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
 
     @app.route("/")
     def index():
