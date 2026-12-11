@@ -44,6 +44,13 @@ createApp({
       staffStats: { assigned_treks_count: 0, total_registered_users: 0 },
       staffTreks: [],
       selectedTrekParticipants: null,
+
+      // User state
+      userTab: "treks",
+      userTreks: [],
+      treksCached: false,
+      userBookings: [],
+      trekFilter: { q: "", difficulty: "", location: "", duration: "" },
     };
   },
 
@@ -153,6 +160,9 @@ createApp({
       } else if (this.user.role === "staff") {
         this.staffTab = "dashboard";
         await this.loadStaffDashboard();
+      } else if (this.user.role === "user") {
+        this.userTab = "treks";
+        await Promise.all([this.loadUserTreks(), this.loadUserBookings()]);
       }
     },
 
@@ -358,6 +368,71 @@ createApp({
       try {
         const data = await this.apiFetch(`/api/staff/treks/${trekId}/participants`);
         this.selectedTrekParticipants = data;
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    // --- USER METHODS ---
+    async switchUserTab(tab) {
+      this.userTab = tab;
+      if (tab === "treks") await Promise.all([this.loadUserTreks(), this.loadUserBookings()]);
+      if (tab === "bookings") await this.loadUserBookings();
+    },
+
+    async loadUserTreks() {
+      try {
+        const params = new URLSearchParams();
+        if (this.trekFilter.q) params.set("q", this.trekFilter.q);
+        if (this.trekFilter.difficulty) params.set("difficulty", this.trekFilter.difficulty);
+        if (this.trekFilter.location) params.set("location", this.trekFilter.location);
+        if (this.trekFilter.duration) params.set("duration", this.trekFilter.duration);
+
+        const data = await this.apiFetch(`/api/treks?${params.toString()}`);
+        this.userTreks = data.treks;
+        this.treksCached = Boolean(data.cached);
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    resetUserFilter() {
+      this.trekFilter = { q: "", difficulty: "", location: "", duration: "" };
+      this.loadUserTreks();
+    },
+
+    async loadUserBookings() {
+      try {
+        const data = await this.apiFetch("/api/bookings");
+        this.userBookings = data.bookings;
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    isAlreadyBooked(trekId) {
+      return this.userBookings.some((b) => b.trek_id === trekId && b.status === "Booked");
+    },
+
+    async bookTrek(trekId) {
+      try {
+        await this.apiFetch("/api/bookings", {
+          method: "POST",
+          body: JSON.stringify({ trek_id: trekId }),
+        });
+        this.showAlert("Trek booked successfully!", "success");
+        await Promise.all([this.loadUserTreks(), this.loadUserBookings()]);
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async cancelBooking(bookingId) {
+      if (!confirm("Cancel this booking?")) return;
+      try {
+        await this.apiFetch(`/api/bookings/${bookingId}/cancel`, { method: "PATCH" });
+        this.showAlert("Booking cancelled.", "info");
+        await Promise.all([this.loadUserTreks(), this.loadUserBookings()]);
       } catch (err) {
         this.showAlert(err.message, "danger");
       }
