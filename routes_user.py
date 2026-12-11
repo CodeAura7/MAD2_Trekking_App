@@ -75,8 +75,6 @@ def book_trek():
         return jsonify({"error": "Trek not found."}), 404
     if trek.status != "Open":
         return jsonify({"error": "Bookings are only allowed when trek status is Open."}), 400
-    if trek.available_slots <= 0:
-        return jsonify({"error": "No available slots left for this trek."}), 400
 
     existing = Booking.query.filter_by(
         user_id=g.current_user.id,
@@ -86,7 +84,19 @@ def book_trek():
     if existing:
         return jsonify({"error": "You already have an active booking for this trek."}), 409
 
-    trek.available_slots -= 1
+    if trek.available_slots <= 0:
+        return jsonify({"error": "No available slots left for this trek."}), 400
+
+    # Atomic conditional slot decrement to prevent overbooking under concurrent requests
+    updated_rows = (
+        db.session.query(Trek)
+        .filter(Trek.id == trek.id, Trek.status == "Open", Trek.available_slots > 0)
+        .update({Trek.available_slots: Trek.available_slots - 1})
+    )
+    if updated_rows == 0:
+        db.session.rollback()
+        return jsonify({"error": "No available slots left for this trek."}), 400
+
     booking = Booking(
         user_id=g.current_user.id,
         trek_id=trek.id,
