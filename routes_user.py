@@ -1,8 +1,11 @@
-from flask import Blueprint, request, jsonify, current_app, g
+import os
+from celery.result import AsyncResult
+from flask import Blueprint, request, jsonify, current_app, g, send_file
 from sqlalchemy import or_
 from extensions import db, cache_get, cache_set, cache_invalidate_prefix
 from models import Trek, Booking
 from auth import role_required
+from tasks import celery_app, export_user_bookings_csv
 
 user_bp = Blueprint("user", __name__, url_prefix="/api")
 
@@ -129,3 +132,79 @@ def cancel_booking(booking_id):
     cache_invalidate_prefix(current_app.config["REDIS_URL"], "treks:")
 
     return jsonify({"message": "Booking cancelled.", "booking": booking.to_dict()}), 200
+
+
+@user_bp.route("/bookings/export", methods=["POST"])
+@role_required("user")
+def trigger_csv_export():
+    """Trigger Celery async job to export the user's booking history as CSV."""
+    try:
+        task = export_user_bookings_csv.delay(g.current_user.id)
+    except Exception as exc:
+        return jsonify(
+            {
+                "error": "Could not queue export job. Ensure Redis and Celery worker are running.",
+                "details": str(exc),
+            }
+        ), 503
+
+    return jsonify(
+        {
+            "message": "Export job started.",
+            "task_id": task.id,
+            "status": "PENDING",
+        }
+    ), 202
+
+
+@user_bp.route("/bookings/export/<task_id>", methods=["GET"])
+@role_required("user")
+def check_csv_export_status(task_id):
+    result = AsyncResult(task_id, app=celery_app)
+    if result.state in ("PENDING", "STARTED", "RETRY"):
+        return jsonify({"task_id": task_id, "status": result.state}), 200
+    if result.state == "FAILURE":
+        return jsonify(
+            {"task_id": task_id, "status": "FAILURE", "error": "Export job failed."}
+        ), 200
+
+    payload = result.result or {}
+    if payload.get("user_id") != g.current_user.id:
+        return jsonify({"error": "Access denied."}), 403
+
+    return jsonify(
+        {
+            "task_id": task_id,
+            "status": "SUCCESS",
+            "row_count": payload.get("row_count", 0),
+            "filename": payload.get("filename"),
+            "download_url": f"/api/bookings/export/{task_id}/download",
+        }
+    ), 200
+
+
+@user_bp.route("/bookings/export/<task_id>/download", methods=["GET"])
+@role_required("user")
+def download_csv_export(task_id):
+    result = AsyncResult(task_id, app=celery_app)
+    if result.state != "SUCCESS":
+        return jsonify({"error": "Export is not ready yet."}), 400
+
+    payload = result.result or {}
+    if payload.get("user_id") != g.current_user.id:
+        return jsonify({"error": "Access denied."}), 403
+
+    filename = os.path.basename(payload.get("filename") or "")
+    export_dir = os.path.abspath(current_app.config["EXPORT_DIR"])
+    file_path = os.path.abspath(os.path.join(export_dir, filename))
+    if not filename or os.path.commonpath([export_dir, file_path]) != export_dir:
+        return jsonify({"error": "Invalid export file path."}), 400
+    if not os.path.isfile(file_path):
+        return jsonify({"error": "Export file not found."}), 404
+
+    return send_file(
+        file_path,
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name="my_trekking_history.csv",
+    )

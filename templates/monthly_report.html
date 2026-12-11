@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Monthly Trekking Activity Report</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #222; margin: 24px;">
+  <h2 style="color: #198754;">Monthly Trekking Activity Report - {{ period_label }}</h2>
+  <p>Hello {{ admin_name }},</p>
+  <p>Here is the trekking activity summary for <strong>{{ period_label }}</strong>:</p>
+
+  <table border="1" cellpadding="8" cellspacing="0" style="border-collapse: collapse; margin-bottom: 20px;">
+    <tr>
+      <th align="left">Metric</th>
+      <th align="right">Value</th>
+    </tr>
+    <tr>
+      <td>Number of Treks Conducted</td>
+      <td align="right">{{ treks_conducted }}</td>
+    </tr>
+    <tr>
+      <td>Number of Users Participated</td>
+      <td align="right">{{ users_participated }}</td>
+    </tr>
+    <tr>
+      <td>Total Active Bookings</td>
+      <td align="right">{{ total_bookings }}</td>
+    </tr>
+  </table>
+
+  <h3>Popular Treks</h3>
+  {% if popular_treks %}
+  <table border="1" cellpadding="8" cellspacing="0" style="border-collapse: collapse;">
+    <thead>
+      <tr style="background-color: #f8f9fa;">
+        <th align="left">Trek Name</th>
+        <th align="left">Location</th>
+        <th align="left">Status</th>
+        <th align="right">Bookings</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in popular_treks %}
+      <tr>
+        <td>{{ item.name }}</td>
+        <td>{{ item.location }}</td>
+        <td>{{ item.status }}</td>
+        <td align="right">{{ item.bookings }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No trek bookings recorded for this period.</p>
+  {% endif %}
+</body>
+</html>

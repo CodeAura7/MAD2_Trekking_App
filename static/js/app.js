@@ -51,6 +51,7 @@ createApp({
       treksCached: false,
       userBookings: [],
       trekFilter: { q: "", difficulty: "", location: "", duration: "" },
+      exportState: { loading: false, ready: false, taskId: "", downloadUrl: "" },
     };
   },
 
@@ -433,6 +434,65 @@ createApp({
         await this.apiFetch(`/api/bookings/${bookingId}/cancel`, { method: "PATCH" });
         this.showAlert("Booking cancelled.", "info");
         await Promise.all([this.loadUserTreks(), this.loadUserBookings()]);
+      } catch (err) {
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async triggerCsvExport() {
+      this.exportState = { loading: true, ready: false, taskId: "", downloadUrl: "" };
+      try {
+        const start = await this.apiFetch("/api/bookings/export", { method: "POST" });
+        this.exportState.taskId = start.task_id;
+        this.pollCsvExport(start.task_id);
+      } catch (err) {
+        this.exportState.loading = false;
+        this.showAlert(err.message, "danger");
+      }
+    },
+
+    async pollCsvExport(taskId) {
+      const check = async () => {
+        try {
+          const statusData = await this.apiFetch(`/api/bookings/export/${taskId}`);
+          if (statusData.status === "SUCCESS") {
+            this.exportState.loading = false;
+            this.exportState.ready = true;
+            this.exportState.downloadUrl = statusData.download_url;
+            this.showAlert(
+              `CSV export complete (${statusData.row_count} records). Click "Download CSV" to save it.`,
+              "success"
+            );
+          } else if (statusData.status === "FAILURE") {
+            this.exportState.loading = false;
+            this.showAlert(statusData.error || "CSV export failed.", "danger");
+          } else {
+            setTimeout(check, 1000);
+          }
+        } catch (err) {
+          this.exportState.loading = false;
+          this.showAlert(err.message, "danger");
+        }
+      };
+      setTimeout(check, 800);
+    },
+
+    async downloadCsvExport() {
+      if (!this.exportState.downloadUrl) return;
+      try {
+        const res = await fetch(this.exportState.downloadUrl, {
+          headers: { Authorization: "Bearer " + this.token },
+        });
+        if (!res.ok) throw new Error("Failed to download CSV file.");
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "my_trekking_history.csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
       } catch (err) {
         this.showAlert(err.message, "danger");
       }
