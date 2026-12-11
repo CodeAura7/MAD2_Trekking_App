@@ -3,6 +3,7 @@ from flask import Flask, render_template, jsonify
 from config import Config
 from extensions import db, jwt
 from models import User
+from auth import auth_bp
 
 
 def seed_admin(app):
@@ -42,6 +43,8 @@ def create_app(start_seed=True):
     @jwt.expired_token_loader
     def expired_token(jwt_header, jwt_payload):
         return jsonify({"error": "Session expired. Please log in again."}), 401
+
+    app.register_blueprint(auth_bp)
 
     @app.route("/")
     def index():

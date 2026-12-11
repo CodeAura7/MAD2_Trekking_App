@@ -15,7 +15,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def role_required(*allowed_roles):
-    """Verify JWT and check user role."""
+    """Verify JWT, ensure user is active and not blacklisted, and check role."""
 
     def decorator(fn):
         @wraps(fn)
@@ -30,6 +30,10 @@ def role_required(*allowed_roles):
             user = db.session.get(User, user_id)
             if not user:
                 return jsonify({"error": "User not found."}), 401
+            if user.is_blacklisted:
+                return jsonify({"error": "Account has been blacklisted."}), 403
+            if not user.is_active:
+                return jsonify({"error": "Account is deactivated."}), 403
             if allowed_roles and user.role not in allowed_roles:
                 return jsonify({"error": "Access denied for your role."}), 403
 
@@ -88,6 +92,11 @@ def login():
     user = User.query.filter_by(email=email).first()
     if not user or not user.check_password(password):
         return jsonify({"error": "Invalid email or password."}), 401
+
+    if user.is_blacklisted:
+        return jsonify({"error": "Your account has been blacklisted. Contact Admin."}), 403
+    if not user.is_active:
+        return jsonify({"error": "Your account is deactivated. Contact Admin."}), 403
 
     token = create_access_token(
         identity=str(user.id),
