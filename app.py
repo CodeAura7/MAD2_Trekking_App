@@ -1,5 +1,5 @@
 import os
-from flask import Flask, jsonify
+from flask import Flask, render_template, jsonify
 from config import Config
 from extensions import db, jwt
 from models import User
@@ -45,7 +45,7 @@ def create_app(start_seed=True):
 
     @app.route("/")
     def index():
-        return jsonify({"message": "Trekking Management App API running"})
+        return render_template("index.html")
 
     with app.app_context():
         db.create_all()
