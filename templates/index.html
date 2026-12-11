@@ -113,10 +113,10 @@
         </li>
       </ul>
 
-      <!-- Admin Dashboard -->
+      <!-- Admin Dashboard + Charts -->
       <div v-show="adminTab === 'dashboard'">
         <div class="row g-3 mb-4">
-          <div class="col-6 col-md-3">
+          <div class="col-md-3">
             <div class="card text-center shadow-sm">
               <div class="card-body">
                 <div class="text-muted small">Total Treks</div>
@@ -124,7 +124,7 @@
               </div>
             </div>
           </div>
-          <div class="col-6 col-md-3">
+          <div class="col-md-3">
             <div class="card text-center shadow-sm">
               <div class="card-body">
                 <div class="text-muted small">Total Users</div>
@@ -132,7 +132,7 @@
               </div>
             </div>
           </div>
-          <div class="col-6 col-md-3">
+          <div class="col-md-3">
             <div class="card text-center shadow-sm">
               <div class="card-body">
                 <div class="text-muted small">Total Staff</div>
@@ -140,11 +140,30 @@
               </div>
             </div>
           </div>
-          <div class="col-6 col-md-3">
+          <div class="col-md-3">
             <div class="card text-center shadow-sm">
               <div class="card-body">
                 <div class="text-muted small">Total Bookings</div>
                 <div class="fs-3 fw-bold text-warning">{{ adminStats.total_bookings }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <div class="card shadow-sm h-100">
+              <div class="card-header bg-white fw-semibold">Popular Treks (by Bookings)</div>
+              <div class="card-body">
+                <canvas id="popularTreksChart" height="140"></canvas>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+              <div class="card-header bg-white fw-semibold">User Participation / Booking Status</div>
+              <div class="card-body">
+                <canvas id="bookingStatusChart" height="140"></canvas>
               </div>
             </div>
           </div>
@@ -754,6 +773,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/vue@3.4.38/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script src="/static/js/app.js"></script>
 </body>
 </html>

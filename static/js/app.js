@@ -16,6 +16,9 @@ createApp({
       // Admin state
       adminTab: "dashboard",
       adminStats: { total_treks: 0, total_users: 0, total_staff: 0, total_bookings: 0 },
+      adminCharts: { popular_treks: [], booking_status_counts: {} },
+      popularChartInstance: null,
+      statusChartInstance: null,
       adminTreks: [],
       adminStaff: [],
       adminUsers: [],
@@ -146,6 +149,7 @@ createApp({
       this.user = null;
       localStorage.removeItem("tma_token");
       localStorage.removeItem("tma_user");
+      this.destroyCharts();
       this.selectedTrekParticipants = null;
     },
 
@@ -196,9 +200,67 @@ createApp({
       try {
         const data = await this.apiFetch("/api/admin/dashboard");
         this.adminStats = data.stats;
+        this.adminCharts = data.charts;
+        this.$nextTick(() => this.renderCharts());
       } catch (err) {
         this.showAlert(err.message, "danger");
       }
+    },
+
+    destroyCharts() {
+      if (this.popularChartInstance) {
+        this.popularChartInstance.destroy();
+        this.popularChartInstance = null;
+      }
+      if (this.statusChartInstance) {
+        this.statusChartInstance.destroy();
+        this.statusChartInstance = null;
+      }
+    },
+
+    renderCharts() {
+      this.destroyCharts();
+      const popularEl = document.getElementById("popularTreksChart");
+      const statusEl = document.getElementById("bookingStatusChart");
+      if (!popularEl || !statusEl) return;
+
+      const popular = this.adminCharts.popular_treks || [];
+      this.popularChartInstance = new Chart(popularEl, {
+        type: "bar",
+        data: {
+          labels: popular.map((p) => p.name),
+          datasets: [
+            {
+              label: "Active / Completed Bookings",
+              data: popular.map((p) => p.bookings),
+              backgroundColor: "#198754",
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+        },
+      });
+
+      const counts = this.adminCharts.booking_status_counts || {};
+      const labels = Object.keys(counts);
+      const values = Object.values(counts);
+      this.statusChartInstance = new Chart(statusEl, {
+        type: "doughnut",
+        data: {
+          labels: labels.length ? labels : ["No Bookings"],
+          datasets: [
+            {
+              data: values.length ? values : [1],
+              backgroundColor: labels.length
+                ? ["#198754", "#dc3545", "#0d6efd"]
+                : ["#e9ecef"],
+            },
+          ],
+        },
+        options: { responsive: true },
+      });
     },
 
     async loadAdminTreks() {
